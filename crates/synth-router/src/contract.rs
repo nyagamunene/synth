@@ -111,8 +111,10 @@ impl std::fmt::Display for RouterEngine {
 /// Hard bounds applied to every external run.
 ///
 /// The defaults are chosen so an unattended release pipeline terminates
-/// rather than hanging: 20 minutes of router work, then a deterministic
-/// failure with the baseline intact.
+/// rather than hanging: 50 minutes of router work, then a deterministic
+/// failure with the baseline intact. The budget covers the first attempt and
+/// the net-order retries after it, so a board whose first route is rejected
+/// (a dense four-layer power stage) needs more than one attempt's time.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RouterLimits {
     /// Wall-clock budget for the whole engine invocation, including
@@ -135,7 +137,7 @@ pub struct RouterLimits {
 impl Default for RouterLimits {
     fn default() -> Self {
         Self {
-            wall_clock: Duration::from_mins(20),
+            wall_clock: Duration::from_mins(50),
             max_output_bytes: 1024 * 1024,
             max_passes: 40,
             max_threads: 4,
@@ -1178,6 +1180,13 @@ mod tests {
         );
         assert_ne!(request.router_input_path(), request.board_path);
         assert_eq!(request.router_input_path(), request.baseline_path());
+    }
+
+    #[test]
+    fn the_default_wall_clock_is_fifty_minutes() {
+        // The budget covers the first attempt and the net-order retries, so a
+        // dense board whose first route is rejected needs more than 20 minutes.
+        assert_eq!(RouterLimits::default().wall_clock, Duration::from_mins(50));
     }
 
     #[test]
